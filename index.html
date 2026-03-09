@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco-Warrior Punjab | Unified Portal 2026</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --p: #1b5e20; --s: #2e7d32; --a: #ffc107; --bg: #f0f4f1;
+            --white: #ffffff; --glass: rgba(255, 255, 255, 0.95);
+            --shadow: 0 10px 30px rgba(0,0,0,0.08);
+            --danger: #d32f2f;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+        body { background: var(--bg); color: #333; height: 100vh; overflow: hidden; }
+
+        /* --- AUTH OVERLAY --- */
+        #auth-overlay {
+            position: fixed; inset: 0; background: linear-gradient(135deg, var(--p), var(--s));
+            z-index: 9999; display: flex; justify-content: center; align-items: center;
+        }
+        .auth-card {
+            background: white; padding: 40px; border-radius: 28px; width: 420px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.2); text-align: center;
+        }
+        .auth-tabs { display: flex; background: #f0f0f0; padding: 5px; border-radius: 14px; margin-bottom: 25px; }
+        .auth-tab { flex: 1; padding: 12px; border: none; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        .auth-tab.active { background: var(--p); color: white; }
+
+        /* --- LAYOUT --- */
+        #app-interface { display: none; height: 100vh; width: 100%; }
+        
+        aside {
+            width: 280px; background: var(--p); color: white;
+            display: flex; flex-direction: column; padding: 25px;
+        }
+        
+        main { flex: 1; overflow-y: auto; background: var(--bg); padding: 30px; position: relative; }
+
+        /* --- NAVIGATION --- */
+        .nav-group { margin-bottom: 30px; }
+        .nav-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.5); margin-bottom: 10px; padding-left: 10px;}
+        .nav-item {
+            padding: 12px 15px; border-radius: 12px; margin-bottom: 5px; cursor: pointer;
+            display: flex; align-items: center; gap: 12px; transition: 0.3s; color: #cbd5e0;
+        }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; }
+        .nav-item.active { background: var(--a); color: var(--p); font-weight: 700; }
+
+        /* --- PAGES --- */
+        .page { display: none; animation: slideUp 0.4s ease-out forwards; }
+        .page.active { display: block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- COMPONENTS --- */
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; padding: 20px; border-radius: 20px; box-shadow: var(--shadow); border-bottom: 4px solid var(--p); }
+        .stat-card h3 { font-size: 1.8rem; margin: 5px 0; }
+        
+        .card { background: white; padding: 25px; border-radius: 24px; box-shadow: var(--shadow); margin-bottom: 20px; }
+        
+        .quest-card { display: flex; justify-content: space-between; align-items: center; background: white; padding: 20px; border-radius: 18px; margin-bottom: 15px; transition: 0.3s; border-left: 5px solid var(--a); text-align: left; }
+        .quest-card:hover { transform: scale(1.02); }
+
+        .btn { background: var(--p); color: white; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        .btn-outline { background: transparent; border: 2px solid var(--p); color: var(--p); }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        .badge { padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+        .badge-pending { background: #fff3e0; color: #ef6c00; }
+        .badge-success { background: #e8f5e9; color: #2e7d32; }
+        .badge-rejected { background: #ffebee; color: #c62828;}
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 15px; border-bottom: 1px solid #eee; }
+
+        /* --- PROGRESS BAR --- */
+        .xp-container { background: rgba(0,0,0,0.2); height: 10px; border-radius: 5px; margin: 10px 0; overflow: hidden; }
+        .xp-bar { background: var(--a); height: 100%; width: 0%; transition: 1s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1.5px solid #eee; border-radius: 10px; font-size: 1rem; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-overlay">
+        <div class="auth-card">
+            <h1 style="color: var(--p); margin-bottom: 5px;"><i class="fas fa-leaf"></i> Eco-Punjab</h1>
+            <p style="color: #666; margin-bottom: 25px;">Unified Environmental Portal 2026</p>
+            
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tab-student" onclick="setRole('student', this)">Student</button>
+                <button class="auth-tab" id="tab-faculty" onclick="setRole('faculty', this)">Faculty</button>
+            </div>
+
+            <div id="auth-form">
+                <!-- Username is completely hidden if Faculty role. Also if Faculty, hardcode placeholder cues. -->
+                <input type="text" id="login-username" placeholder="Choose a Username (e.g. eco_hero)">
+                <input type="email" id="login-email" placeholder="Email (Only for Students)">
+                <input type="password" id="login-pass" placeholder="Password">
+                
+                <p id="faculty-hint" style="display:none; color: var(--a); font-size: 0.8rem; margin: 5px 0;">Use ID 'Batch5' and Pass '333'</p>
+
+                <button class="btn" id="login-btn" style="width: 100%; margin-top: 15px; padding: 15px;" onclick="doLogin()">Log In</button>
+                
+                <div id="register-toggle-section" style="margin-top: 15px; font-size: 0.85rem;">
+                    <span id="reg-txt">New Student?</span> <a href="#" onclick="toggleRegisterMode()" style="color: var(--p); font-weight: bold;">Register</a>
+                </div>
+            </div>
+            <p style="margin-top: 20px; font-size: 0.85rem; color: #888;">Authorized Personnel Only <br><br> <a href="#" onclick="openAdminSecrets()" style="color:var(--a); font-weight:bold; text-decoration:none;"><i class="fas fa-key"></i> System Admin Stats</a></p>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div id="app-interface">
+        <aside>
+            <div style="font-size: 1.4rem; font-weight: 900; color: var(--a); margin-bottom: 40px; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-shield-halved"></i> ECO-WARRIOR
+            </div>
+
+            <div id="menu-student" class="nav-group">
+                <div class="nav-label">Main Menu</div>
+                <div class="nav-item active" onclick="showPage('stu-home')"><i class="fas fa-home"></i> Home</div>
+                <div class="nav-item" onclick="showPage('stu-quests')"><i class="fas fa-bolt"></i> Active Quests</div>
+                <div class="nav-item" onclick="showPage('stu-leaderboard')"><i class="fas fa-trophy"></i> Leaderboard</div>
+                <div class="nav-item" onclick="showPage('stu-history')"><i class="fas fa-history"></i> My Impact</div>
+            </div>
+
+            <div id="menu-faculty" class="nav-group" style="display: none;">
+                <div class="nav-label">Admin Control</div>
+                <div class="nav-item active" onclick="showPage('fac-home')"><i class="fas fa-chart-pie"></i> Statistics</div>
+                <div class="nav-item" onclick="showPage('fac-verify')"><i class="fas fa-clipboard-check"></i> Verifications <span id="pending-count" style="background: var(--a); color: var(--p); padding: 2px 6px; border-radius: 5px; font-size: 0.6rem; margin-left: auto;">0</span></div>
+                <div class="nav-item" onclick="showPage('fac-create')"><i class="fas fa-plus"></i> Create Quest</div>
+                <div class="nav-item" onclick="showPage('fac-reports')"><i class="fas fa-users"></i> Student Roster</div>
+            </div>
+
+            <div style="margin-top: auto; background: rgba(255,255,255,0.05); padding: 20px; border-radius: 15px;">
+                <p id="disp-username" style="font-weight: 600; font-size: 0.9rem;">...</p>
+                <div class="xp-container"><div class="xp-bar" id="disp-xp-bar"></div></div>
+                <small style="color: var(--a);" id="disp-xp">0 XP</small>
+                <button onclick="logout()" style="background: none; border: none; color: #ff8a80; cursor: pointer; margin-top: 15px; font-size: 0.8rem; display: block;"><i class="fas fa-power-off"></i> Logout</button>
+            </div>
+        </aside>
+
+        <main>
+            <!-- STUDENT PAGES -->
+            <section id="stu-home" class="page active">
+                <div style="background: linear-gradient(to right, #1b5e20, #43a047); padding: 40px; border-radius: 30px; color: white; margin-bottom: 30px;">
+                    <h1 id="home-welcome">Welcome back!</h1>
+                    <p style="opacity: 0.9; margin: 10px 0 20px;">Every small step counts towards keeping Punjab Green.</p>
+                    <button class="btn" style="background: var(--a); color: var(--p);" onclick="showPage('stu-quests')">View New Quests</button>
+                </div>
+                
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <small>Total Verified XP</small>
+                        <h3 id="stat-xp">0 XP</h3>
+                        <p style="color: var(--s); font-size: 0.8rem;"><i class="fas fa-leaf"></i> Earned</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="stu-quests" class="page">
+                <h2 style="margin-bottom: 20px;">Available Quests</h2>
+                <div id="quest-feed">Loading...</div>
+            </section>
+
+            <section id="stu-history" class="page">
+                <h2 style="margin-bottom: 20px;">My Verified Impact</h2>
+                <div id="history-feed">Loading...</div>
+            </section>
+
+            <section id="stu-leaderboard" class="page">
+                <div class="card">
+                    <h2>Punjab State Leaderboard</h2>
+                    <table>
+                        <thead>
+                            <tr><th>Rank</th><th>Warrior Name</th><th>Total XP</th></tr>
+                        </thead>
+                        <tbody id="lb-table">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- FACULTY PAGES -->
+            <section id="fac-home" class="page">
+                <h1>Faculty Dashboard</h1>
+                <div class="stat-grid" style="margin-top: 20px;">
+                    <div class="stat-card" style="cursor:pointer; transition:0.3s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" onclick="showPage('fac-reports')">
+                        <small>Registered Students</small>
+                        <h3 id="fac-stat-students">0</h3>
+                    </div>
+                    <div class="stat-card" style="cursor:pointer; border-bottom-color:var(--a); transition:0.3s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" onclick="showPage('fac-verify')">
+                        <small>Pending Verifications</small>
+                        <h3 id="fac-stat-pending" style="color: var(--a);">0</h3>
+                    </div>
+                </div>
+            </section>
+
+            <section id="fac-create" class="page">
+                <div class="card">
+                    <h2>Deploy New Student Task</h2>
+                    <br>
+                    <input type="text" id="new-q-title" placeholder="Quest Title (e.g. Anti-Stubble Burning)">
+                    <input type="number" id="new-q-xp" placeholder="XP Reward">
+                    <textarea id="new-q-desc" placeholder="Instructions/Description..."></textarea>
+                    <button class="btn" style="margin-top: 15px;" onclick="createQuest()">Generate Quest <i class="fas fa-paper-plane"></i></button>
+                </div>
+            </section>
+
+            <section id="fac-verify" class="page">
+                <h2>Pending Verifications</h2>
+                <div class="card" style="padding: 0;">
+                    <table>
+                        <thead>
+                            <tr><th>Student Name</th><th>Quest & Proof Title</th><th>Proof Details</th><th>XP Value</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="verification-table">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="fac-reports" class="page">
+                <h2>All Enrolled Students</h2>
+                 <div class="card" style="padding: 0;">
+                    <table>
+                        <thead>
+                            <tr><th>Student Name</th><th>Email</th><th>Tasks Completed</th><th>Total XP</th></tr>
+                        </thead>
+                        <tbody id="students-table">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- SUBMISSION MODAL -->
+    <div id="sub-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:10000; justify-content:center; align-items:center;">
+        <div class="card" style="width: 500px; max-height: 90vh; overflow-y: auto;">
+            <h2 id="modal-title">Submit Proof</h2>
+            <br>
+            <div class="form-group">
+                <input type="hidden" id="modal-questId">
+                <label style="font-size:0.8rem; font-weight: bold; color: #555;">Submission Title</label>
+                <input type="text" id="modal-proofTitle" placeholder="Give your submission a title...">
+                
+                <label style="font-size:0.8rem; font-weight: bold; color: #555; display:block; margin-top:10px;">GPS Tagged Photo Proof</label>
+                <input type="file" id="modal-proofPhoto" accept="image/*">
+
+                <label style="font-size:0.8rem; font-weight: bold; color: #555; display:block; margin-top:10px;">Description of Action (Proof)</label>
+                <textarea id="modal-proof" rows="4" style="width:100%; border-radius:10px; border:1px solid #ddd; padding:10px;" placeholder="Describe what you did to complete this quest..."></textarea>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button class="btn" style="flex:1;" id="modal-submit-btn" onclick="submitProof()">Send to Faculty</button>
+                <button class="btn btn-outline" onclick="closeSubmission()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PHOTO PREVIEW MODAL -->
+    <div id="photo-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:10005; justify-content:center; align-items:center;">
+        <div style="position:relative; text-align:center; max-height: 90vh;">
+            <button onclick="document.getElementById('photo-modal').style.display='none'" style="position:absolute; top:-30px; right:0; background:none; border:none; color:white; font-size:2rem; cursor:pointer;">&times;</button>
+            <img id="photo-preview-img" src="" style="max-width:100%; max-height:85vh; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,0.5);">
+        </div>
+    </div>
+
+    <!-- STUDENT DETAILS MODAL -->
+    <div id="student-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:10002; justify-content:center; align-items:center;">
+        <div class="card" style="width: 500px; max-height:80vh; overflow-y:auto;">
+            <h2><span id="sd-name"></span>'s Impact</h2>
+            <br>
+            <div id="sd-tasks-list">Loading...</div>
+            <button class="btn btn-outline" style="width:100%; margin-top:20px;" onclick="document.getElementById('student-modal').style.display='none'">Close Dashboard</button>
+        </div>
+    </div>
+
+    <!-- SECRET ADMIN MODAL -->
+    <div id="admin-secret-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:20000; justify-content:center; align-items:center;">
+        <div class="card" style="width: 600px; max-height:80vh; overflow-y:auto;">
+            <h2 style="color:var(--a);"><i class="fas fa-user-secret"></i> Registered System Users</h2>
+            <p style="font-size:0.85rem; color:#666; margin-bottom:15px;">Live feed of usernames and passwords (Admin Only).</p>
+            <table style="width:100%; text-align:left;">
+                <thead>
+                    <tr><th style="color:var(--p);">Username</th><th style="color:var(--p);">Password</th></tr>
+                </thead>
+                <tbody id="admin-secret-list">
+                    <tr><td colspan="2">Loading...</td></tr>
+                </tbody>
+            </table>
+            <button class="btn btn-outline" style="width:100%; margin-top:20px;" onclick="document.getElementById('admin-secret-modal').style.display='none'">Close Admin Panel</button>
+        </div>
+    </div>
+
+    <script>
+        // The Mobile Hotspot changed your PC's IP address! 
+        // 10.143... is dead. It is now 10.106.186.171
+        const API_URL = 'http://10.106.186.171:3000/api';
+        
+        // Auth State
+        let roleMode = 'student'; // 'student' or 'faculty'
+        let isRegistering = false; 
+
+        document.getElementById('login-email').style.display = 'none';
+
+        // UI View Auth Tabs
+        function setRole(role, btn) {
+            roleMode = role;
+            document.querySelectorAll('.auth-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            
+            if (role === 'faculty') {
+                isRegistering = false;
+                document.getElementById('register-toggle-section').style.display = 'none';
+                document.getElementById('login-email').style.display = 'none';
+                document.getElementById('login-username').placeholder = "Faculty ID (e.g. Batch5)";
+                document.getElementById('faculty-hint').style.display = 'block';
+                document.getElementById('login-btn').innerText = "Faculty Login";
+            } else {
+                document.getElementById('register-toggle-section').style.display = 'block';
+                document.getElementById('login-username').placeholder = "Student Username";
+                document.getElementById('faculty-hint').style.display = 'none';
+                toggleRegisterMode(false); // setup student defaults
+            }
+        }
+
+        // Toggle Student Register vs Login
+        function toggleRegisterMode(forceRegister) {
+            if (roleMode === 'faculty') return;
+            isRegistering = forceRegister !== undefined ? forceRegister : !isRegistering;
+            
+            if (isRegistering) {
+                document.getElementById('login-email').style.display = 'block';
+                document.getElementById('login-btn').innerText = "Register Student Account";
+                document.getElementById('reg-txt').innerText = "Already enrolled?";
+                document.querySelector('#register-toggle-section a').innerText = "Login Instead";
+            } else {
+                document.getElementById('login-email').style.display = 'none';
+                document.getElementById('login-btn').innerText = "Secure Login";
+                document.getElementById('reg-txt').innerText = "New Student?";
+                document.querySelector('#register-toggle-section a').innerText = "Register";
+            }
+        }
+
+        // INIT LOAD CHECK
+        document.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('token');
+            if(token) {
+                bootSystem(localStorage.getItem('role'));
+            }
+        });
+
+        // 1. AUTH API
+        async function doLogin() {
+            const btn = document.getElementById('login-btn');
+            btn.innerText = "Processing...";
+            
+            const payload = {
+                username: document.getElementById('login-username').value,
+                password: document.getElementById('login-pass').value
+            };
+
+            const endpoint = isRegistering ? '/auth/register' : '/auth/login';
+            
+            if (isRegistering) {
+                payload.email = document.getElementById('login-email').value;
+            }
+
+            try {
+                const res = await fetch(`${API_URL}${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await res.json();
+                
+                if(res.ok) {
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('username', data.username);
+                    localStorage.setItem('role', data.role);
+                    if(data.xp !== undefined) localStorage.setItem('xp', data.xp);
+                    
+                    bootSystem(data.role);
+                } else {
+                    alert(data.message || "Authentication Failed.");
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Network connection error to API.");
+            } finally {
+                btn.innerText = roleMode === 'faculty' ? "Faculty Login" : (isRegistering ? "Register Student" : "Secure Login");
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            location.reload();
+        }
+
+        // Setup the specific dashboards
+        function bootSystem(role) {
+            document.getElementById('auth-overlay').style.display = 'none';
+            document.getElementById('app-interface').style.display = 'flex';
+            document.getElementById('disp-username').innerText = localStorage.getItem('username');
+
+            if (role === 'faculty') {
+                document.getElementById('menu-student').style.display = 'none';
+                document.getElementById('menu-faculty').style.display = 'block';
+                document.getElementById('disp-xp-bar').style.width = '100%';
+                document.getElementById('disp-xp').innerText = 'Admin Module';
+                showPage('fac-home');
+                loadFacultyDashboard();
+            } else {
+                document.getElementById('menu-student').style.display = 'block';
+                document.getElementById('menu-faculty').style.display = 'none';
+                const xp = localStorage.getItem('xp') || 0;
+                document.getElementById('disp-xp').innerText = `${xp} XP`;
+                document.getElementById('home-welcome').innerText = `Welcome back, ${localStorage.getItem('username')}!`;
+                document.getElementById('stat-xp').innerText = `${xp} XP`;
+                // Just pseudo scale
+                document.getElementById('disp-xp-bar').style.width = Math.min((xp / 10000) * 100, 100) + '%'; 
+                showPage('stu-home');
+                loadStudentDashboard();
+            }
+        }
+
+        // =====================================
+        // FACULTY API METHODS
+        // =====================================
+        async function loadFacultyDashboard() {
+            try {
+                // Fetch Pending Submissions
+                const subRes = await fetch(`${API_URL}/admin/submissions/pending`, { headers: authHeaders() });
+                const subData = await subRes.json();
+                const tbody = document.getElementById('verification-table');
+                
+                document.getElementById('pending-count').innerText = subData.count || 0;
+                document.getElementById('fac-stat-pending').innerText = subData.count || 0;
+                
+                tbody.innerHTML = '';
+                if(subData.data && subData.data.length > 0) {
+                    subData.data.forEach(s => {
+                        let photoLink = s.proofPhoto ? `<button onclick="viewPhoto('${s.proofPhoto}')" style="background:none; border:none; color:var(--a); font-size:0.8rem; cursor:pointer; text-decoration:underline;"><i class="fas fa-image"></i> View Photo</button>` : '';
+                        tbody.innerHTML += `
+                            <tr id="subrow-${s._id}">
+                                <td><a href="#" style="color:#2e7d32; font-weight:bold; text-decoration:underline;" onclick="openStudentModal('${s.studentId}', '${s.student.username}')"><i class="fas fa-user-circle"></i> ${s.student.username}</a></td>
+                                <td>
+                                    ${s.quest.title}<br>
+                                    <small style="color:#666;">Proof: ${s.proofTitle}</small>
+                                </td>
+                                <td>
+                                    <i style="color:#666; font-size:0.85rem;">"${s.proofText}"</i><br>
+                                    ${photoLink}
+                                </td>
+                                <td><span style="color:var(--s); font-weight:bold;">+${s.quest.xpReward} XP</span></td>
+                                <td>
+                                    <button class="btn" style="padding: 5px 10px; font-size:0.8rem;" onclick="processVerify('${s._id}', 'accepted')">Accept</button>
+                                    <button class="btn btn-outline" style="padding: 5px 10px; font-size:0.8rem; border-color:var(--danger); color:var(--danger);" onclick="processVerify('${s._id}', 'rejected')">Reject</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#999;">No pending verifications.</td></tr>`;
+                }
+
+                // Fetch Students Database
+                const stuRes = await fetch(`${API_URL}/admin/students`, { headers: authHeaders() });
+                const stuData = await stuRes.json();
+                
+                document.getElementById('fac-stat-students').innerText = stuData.data.length || 0;
+                
+                const sb = document.getElementById('students-table');
+                sb.innerHTML = '';
+                if(stuData.data) {
+                    stuData.data.forEach(u => {
+                        sb.innerHTML += `
+                            <tr>
+                                <td><a href="#" style="color:#2e7d32; font-weight:bold; text-decoration:underline;" onclick="openStudentModal('${u._id}', '${u.username}')"><i class="fas fa-user-circle"></i> ${u.username}</a></td>
+                                <td>${u.email || 'N/A'}</td>
+                                <td><b>${u.completedTasks || 0}</b></td>
+                                <td><span style="color:var(--s); font-weight:bold;">${u.xp} XP</span></td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (err) {
+                console.error("Faculty Load Error", err);
+            }
+        }
+
+        async function createQuest() {
+            const title = document.getElementById('new-q-title').value;
+            const xpReward = document.getElementById('new-q-xp').value;
+            const description = document.getElementById('new-q-desc').value;
+
+            if(!title || !xpReward || !description) return alert("Fill all fields.");
+
+            try {
+                const res = await fetch(`${API_URL}/admin/quests`, {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: JSON.stringify({ title, xpReward, description })
+                });
+                
+                if (res.ok) {
+                    alert("Quest Published to Students!");
+                    document.getElementById('new-q-title').value = '';
+                    document.getElementById('new-q-xp').value = '';
+                    document.getElementById('new-q-desc').value = '';
+                } else {
+                    const error = await res.json();
+                    alert(error.message || "Action failed.");
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function processVerify(subId, statusCmd) {
+            try {
+                const res = await fetch(`${API_URL}/admin/submissions/${subId}`, {
+                    method: 'PUT',
+                    headers: authHeaders(),
+                    body: JSON.stringify({ status: statusCmd })
+                });
+
+                if(res.ok) {
+                    document.getElementById(`subrow-${subId}`).remove();
+                    let count = parseInt(document.getElementById('pending-count').innerText) - 1;
+                    document.getElementById('pending-count').innerText = count;
+                    document.getElementById('fac-stat-pending').innerText = count;
+                    
+                    // Refresh student stats to show new XP
+                    loadFacultyDashboard();
+                } else {
+                    alert('Action failed.');
+                }
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+
+        // =====================================
+        // STUDENT API METHODS
+        // =====================================
+        async function loadStudentDashboard() {
+            try {
+                // 1. Fetch History / Subs
+                const sRes = await fetch(`${API_URL}/submissions/me`, { headers: authHeaders() });
+                const sData = await sRes.json();
+                const hFeed = document.getElementById('history-feed');
+                hFeed.innerHTML = '';
+                
+                const submittedQuestIds = new Set();
+
+                if(sData.data && sData.data.length > 0) {
+                    sData.data.forEach(s => {
+                        // Track ID so it disappears from feed
+                        const qIdString = (s.questId && s.questId._id) ? s.questId._id.toString() : s.questId.toString();
+                        submittedQuestIds.add(qIdString);
+                        
+                        let badge = 'badge-pending';
+                        let displayStatus = 'PENDING';
+                        if(s.status === 'accepted') { badge = 'badge-success'; displayStatus = 'COMPLETED'; }
+                        if(s.status === 'rejected') { badge = 'badge-rejected'; displayStatus = 'REJECTED'; }
+                        
+                        hFeed.innerHTML += `
+                            <div style="background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; border-left: 4px solid #ddd;">
+                                <div style="display:flex; justify-content:space-between;">
+                                    <strong>${s.quest.title || 'Mission'}</strong>
+                                    <span class="badge ${badge}">${displayStatus}</span>
+                                </div>
+                                <p style="font-size:0.85rem; margin-top:5px; color:#666;">Proof: ${s.proofText}</p>
+                            </div>
+                        `;
+                    });
+                } else {
+                    hFeed.innerHTML = `<div style="text-align:center; padding:20px; color:#888;">You haven't submitted any proofs yet.</div>`;
+                }
+
+                // 2. Fetch Quests and Filter by what wasn't submitted
+                const qRes = await fetch(`${API_URL}/public/quests`, { headers: authHeaders() });
+                const qData = await qRes.json();
+                const feed = document.getElementById('quest-feed');
+                feed.innerHTML = '';
+                
+                let activeCount = 0;
+                if(qData.data && qData.data.length > 0) {
+                    qData.data.forEach(q => {
+                        if(submittedQuestIds.has(q._id.toString())) return; // Skip submitted quests
+                        
+                        activeCount++;
+                        feed.innerHTML += `
+                            <div class="quest-card">
+                                <div>
+                                    <h4>${q.title}</h4>
+                                    <p style="font-size: 0.85rem; color: #666; margin: 5px 0;">${q.description}</p>
+                                    <small style="color: var(--s); font-weight: bold;">+${q.xpReward} XP</small>
+                                </div>
+                                <button class="btn" onclick="openSubmission('${q._id}', '${q.title}')">Do Task</button>
+                            </div>
+                        `;
+                    });
+                }
+                
+                if(activeCount === 0) {
+                    feed.innerHTML = `<div style="text-align:center; padding:20px; color:#888;">${qData.data && qData.data.length > 0 ? "You've completed all active tasks! Await faculty feedback." : "No Active Tasks by Faculty."}</div>`;
+                }
+
+                // 3. Fetch Leaderboard
+                const lRes = await fetch(`${API_URL}/leaderboard`, { headers: authHeaders() });
+                const lData = await lRes.json();
+                const lTable = document.getElementById('lb-table');
+                lTable.innerHTML = '';
+                if(lData.data) {
+                    lData.data.forEach((u, i) => {
+                        lTable.innerHTML += `
+                            <tr ${u.username === localStorage.getItem('username') ? 'style="background: #fff9c4;"' : ''}>
+                                <td><b>#${i+1}</b></td>
+                                <td>${u.username} ${u.username === localStorage.getItem('username') ? '(You)' : ''}</td>
+                                <td><span style="color:var(--s); font-weight:bold;">${u.xp} XP</span></td>
+                            </tr>
+                        `;
+                    });
+                }
+                
+                // Keep local XP up to date using auth/me
+                const meRes = await fetch(`${API_URL}/auth/me`, { headers: authHeaders() });
+                const meData = await meRes.json();
+                if(meData.success) {
+                    const newXp = meData.data.xp;
+                    localStorage.setItem('xp', newXp);
+                    document.getElementById('stat-xp').innerText = `${newXp} XP`;
+                    document.getElementById('disp-xp').innerText = `${newXp} XP`;
+                 }
+
+            } catch (err) {
+                console.error("Student Load Error", err);
+            }
+        }
+
+        // Student Proof Submission
+        function openSubmission(qId, qTitle) {
+            document.getElementById('modal-title').innerText = qTitle;
+            document.getElementById('modal-questId').value = qId;
+            document.getElementById('modal-proofTitle').value = '';
+            document.getElementById('modal-proofPhoto').value = '';
+            document.getElementById('modal-proof').value = '';
+            document.getElementById('sub-modal').style.display = 'flex';
+        }
+
+        function closeSubmission() {
+            document.getElementById('sub-modal').style.display = 'none';
+        }
+
+        function getBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        async function submitProof() {
+            const btn = document.getElementById('modal-submit-btn');
+            btn.innerText = "Processing...";
+            btn.disabled = true;
+
+            const questId = document.getElementById('modal-questId').value;
+            const proofTitle = document.getElementById('modal-proofTitle').value;
+            const proofText = document.getElementById('modal-proof').value;
+            const fileInput = document.getElementById('modal-proofPhoto');
+
+            if(!proofTitle || !proofText) {
+                btn.innerText = "Send to Faculty";
+                btn.disabled = false;
+                return alert("You must provide a title and descriptive proof.");
+            }
+
+            let proofPhotoStr = "";
+            if (fileInput.files.length > 0) {
+                try {
+                    proofPhotoStr = await getBase64(fileInput.files[0]);
+                } catch(e) {
+                    console.error(e);
+                    alert("Error reading photo file.");
+                }
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/submissions`, {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: JSON.stringify({ questId, proofTitle, proofText, proofPhoto: proofPhotoStr })
+                });
+
+                if (res.ok) {
+                    alert("Submission sent to Faculty for verification!");
+                    closeSubmission();
+                    loadStudentDashboard(); // Refresh history
+                } else {
+                    console.log(await res.json());
+                    alert("Submission failed.");
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Network error.");
+            } finally {
+                btn.innerText = "Send to Faculty";
+                btn.disabled = false;
+            }
+        }
+
+
+        // =====================================
+        // UTILS
+        // =====================================
+        function authHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            };
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            
+            document.querySelectorAll('.nav-item').forEach(item => {
+                const idStr = pageId.split('-')[1];
+                if(item.innerText.toLowerCase().includes(idStr === 'verify' ? 'verifications' : idStr === 'history' ? 'impact' : idStr)) {
+                    item.classList.add('active');
+                }
+            });
+
+            // Reload data purely on page switch if desired, but we load everything on boot
+            if (roleMode === 'student' && pageId === 'stu-home') loadStudentDashboard();
+            if (roleMode === 'faculty' && pageId === 'fac-home') loadFacultyDashboard();
+        }
+
+        function viewPhoto(b64) {
+            document.getElementById('photo-preview-img').src = b64;
+            document.getElementById('photo-modal').style.display = 'flex';
+        }
+
+        async function openStudentModal(id, uname) {
+            document.getElementById('sd-name').innerText = uname;
+            document.getElementById('sd-tasks-list').innerHTML = 'Loading student history...';
+            document.getElementById('student-modal').style.display = 'flex';
+            
+            try {
+                const res = await fetch(`${API_URL}/admin/students/${id}/history`, { headers: authHeaders() });
+                const data = await res.json();
+                
+                let html = '';
+                if(data.success && data.data.length > 0) {
+                    data.data.forEach(sub => {
+                        html += `
+                        <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-bottom:10px; border-left:3px solid var(--s);">
+                            <strong>${sub.quest.title}</strong>
+                            <p style="margin:4px 0; font-size:0.85rem; color:#555;">Title: ${sub.proofTitle}</p>
+                            <span style="font-size:0.75rem; color:var(--s);"><i class="fas fa-check-circle"></i> Completed (+${sub.quest.xpReward} XP)</span>
+                        </div>`;
+                    });
+                } else {
+                    html = '<div style="color:#888;">This student has no confirmed completions yet.</div>';
+                }
+                document.getElementById('sd-tasks-list').innerHTML = html;
+            } catch(e) {
+                console.error(e);
+                document.getElementById('sd-tasks-list').innerHTML = '<div style="color:red;">Error loading data.</div>';
+            }
+        }
+
+        async function openAdminSecrets() {
+            document.getElementById('admin-secret-list').innerHTML = '<tr><td colspan="2">Fetching system constraints...</td></tr>';
+            document.getElementById('admin-secret-modal').style.display = 'flex';
+            
+            try {
+                const res = await fetch(`${API_URL}/admin/secrets/users`);
+                const data = await res.json();
+                
+                let html = '';
+                if(data.success && data.data.length > 0) {
+                    data.data.forEach(u => {
+                        html += `
+                        <tr style="border-bottom: 1px solid #eee;">
+                            <td style="padding:10px 0; font-weight:bold;">${u.username}</td>
+                            <td style="padding:10px 0; color:var(--s); font-family:monospace;">${u.plainPassword || 'N/A (Hashed merely)'}</td>
+                        </tr>`;
+                    });
+                } else {
+                    html = '<tr><td colspan="2" style="color:#888;">No students registered yet.</td></tr>';
+                }
+                document.getElementById('admin-secret-list').innerHTML = html;
+            } catch(e) {
+                console.error(e);
+                document.getElementById('admin-secret-list').innerHTML = '<tr><td colspan="2" style="color:red;">Error loading system users.</td></tr>';
+            }
+        }
+    </script>
+</body>
+</html>
